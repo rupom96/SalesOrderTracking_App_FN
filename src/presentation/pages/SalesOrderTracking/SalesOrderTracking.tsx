@@ -76,10 +76,12 @@ import {
   useLazyGetProductInfoQuery,
   useLazyGetProductPriceQuery,
   useLazyGetProductOptionsQuery,
+  useLazyGetPaymentModeOptionsQuery,
   useLazyGetProjectByCompanyIdQuery,
   useLazyGetSalesOrderDetailTrackingQuery,
   useSaveSalesOrderMutation,
 } from '../../../infrastructure/api/SalesOrderTrackingApiSlice';
+import { IPaymentModeComboBox } from '../../../domain/interfaces/PaymentModeInterface';
 import {
   ICreateSalesOrderCommand,
   ICreateSalesOrderDeliveryCommand,
@@ -95,7 +97,6 @@ import {
 type Props = {
   salesOrderId?: string | null;
   salesOrderNo?: string | null;
-  salesOrderDeliveryId?: string | null;
   deliveryType?: string | null;
   buyerIdProps?: number | string | null;
   salesOrderApproved?: string | null;
@@ -1379,7 +1380,6 @@ const SpectacleLensSpecificationForm = ({
 const SalesOrderTracking = ({
   salesOrderId,
   salesOrderNo,
-  salesOrderDeliveryId,
   deliveryType,
   buyerIdProps,
   salesOrderApproved,
@@ -1513,6 +1513,8 @@ const SalesOrderTracking = ({
         deliveryType: deliveryType === 'E' ? 'Express' : 'Normal',
         deliveryAddress: '',
         remarks: '',
+        paymentMode: null,
+        referenceNo: '',
       },
     });
 
@@ -1604,6 +1606,9 @@ const SalesOrderTracking = ({
       error: projectError,
     },
   ] = useLazyGetProjectByCompanyIdQuery();
+
+  const [triggerPaymentModeOptions, { data: paymentModeOptionsData }] =
+    useLazyGetPaymentModeOptionsQuery();
 
   const [
     triggerBuyerCurrentFinancialInfo,
@@ -1826,11 +1831,22 @@ const SalesOrderTracking = ({
     triggerBuyerOptions({ companyId: buyerInfo?.companyId }, true);
     triggerProductOptions({ companyId: buyerInfo?.companyId });
     triggerProjectOptions({ companyId: buyerInfo?.companyId });
+
+    if (isFeatureProjectInSalesOrderApp) {
+      triggerPaymentModeOptions({
+        companyId: buyerInfo?.companyId,
+        locationId: buyerInfo?.locationId,
+        biznessEventName: 'OnlineSales',
+      });
+    }
   }, [
     triggerBuyerOptions,
     triggerProductOptions,
     triggerProjectOptions,
+    triggerPaymentModeOptions,
     buyerInfo?.companyId,
+    buyerInfo?.locationId,
+    isFeatureProjectInSalesOrderApp,
   ]);
 
   useEffect(() => {
@@ -2039,6 +2055,27 @@ const SalesOrderTracking = ({
         shouldValidate: false,
       });
 
+      setValue(
+        'paymentMode',
+        header?.paymentModeId != null
+          ? ((paymentModeOptionsData ?? []).find(
+              (p) => Number(p?.paymentModeId) === Number(header.paymentModeId)
+            ) ?? {
+              paymentModeId: Number(header.paymentModeId),
+              paymentModeName: header?.paymentModeName ?? '',
+            })
+          : null,
+        {
+          shouldDirty: false,
+          shouldValidate: false,
+        }
+      );
+
+      setValue('referenceNo', header?.referenceNo ?? '', {
+        shouldDirty: false,
+        shouldValidate: false,
+      });
+
       const mappedRows: ISalesOrderDetailRow[] = details.map((d) => ({
         salesOrderDetailId: d.salesOrderDetailId ?? null,
         salesOrderId: d.salesOrderId ?? null,
@@ -2052,6 +2089,21 @@ const SalesOrderTracking = ({
         productTax: d.taxAmount ?? null,
         vatRowId: d.vatRowId ?? null,
         taxRowId: d.taxRowId ?? null,
+
+        // ponytail: flag-gated here, the single mapping point, so both the grid
+        // blur clamp and the edit-modal clamp stay untouched
+        preferredPrice: isFeatureSalesWithoutPriceSetup
+          ? null
+          : (d.preferredPrice ?? null),
+        priceIncreasePercent: isFeatureSalesWithoutPriceSetup
+          ? null
+          : (d.priceIncreasePercent ?? null),
+        priceDecreasePercent: isFeatureSalesWithoutPriceSetup
+          ? null
+          : (d.priceDecreasePercent ?? null),
+        noPriceSetup: isFeatureSalesWithoutPriceSetup
+          ? false
+          : d.preferredPrice == null,
       }));
 
       const hydratedRows = ensureMinRows(
@@ -2070,6 +2122,8 @@ const SalesOrderTracking = ({
       currentSalesOrderNo,
       setValue,
       populateRestLimitFromCurrentFinancialInfo,
+      isFeatureSalesWithoutPriceSetup,
+      paymentModeOptionsData,
     ]
   );
 
@@ -2664,6 +2718,16 @@ const SalesOrderTracking = ({
     });
 
     setValue('remarks', '', {
+      shouldDirty: false,
+      shouldValidate: false,
+    });
+
+    setValue('paymentMode', null, {
+      shouldDirty: false,
+      shouldValidate: false,
+    });
+
+    setValue('referenceNo', '', {
       shouldDirty: false,
       shouldValidate: false,
     });
@@ -3273,6 +3337,14 @@ const SalesOrderTracking = ({
       return;
     }
 
+    if (
+      isFeatureProjectInSalesOrderApp &&
+      !getValues('paymentMode')?.paymentModeId
+    ) {
+      toast.warning('Payment Mode is required.');
+      return;
+    }
+
     const validRows = (detailGrid ?? []).filter((r) => r.productId != null);
     if (!validRows.length) {
       toast.warning('Please add at least 1 product.');
@@ -3315,6 +3387,14 @@ const SalesOrderTracking = ({
       ? Number(watchedProject?.projectId) || null
       : Number(generalProjectOption?.projectId) || 0;
 
+    const paymentModeIdToSend = isFeatureProjectInSalesOrderApp
+      ? Number(getValues('paymentMode')?.paymentModeId) || null
+      : null;
+
+    const referenceNoToSend = isFeatureProjectInSalesOrderApp
+      ? trimOrNull(getValues('referenceNo'))
+      : null;
+
     if (!currentSalesOrderId) {
       createSalesOrder = {
         buyerId: Number(watchedBuyer?.buyerId) || null,
@@ -3325,6 +3405,8 @@ const SalesOrderTracking = ({
         locationId:
           !buyerInfo?.buyerId && buyerInfo?.userId ? buyerInfo?.locationId : 0,
         projectId: projectIdToSend,
+        paymentModeId: paymentModeIdToSend,
+        referenceNo: referenceNoToSend,
         createSalesOrder_DeliveryCommand: {
           salesOrderId: null,
           deliveryType: watchedDeliveryType === 'Normal' ? 'N' : 'E',
@@ -3337,7 +3419,12 @@ const SalesOrderTracking = ({
         remarks: trimOrNull(getValues('remarks')),
         date: watchedDate ? watchedDate.toISOString() : dayjs().toISOString(),
         projectId: projectIdToSend,
+        paymentModeId: paymentModeIdToSend,
+        referenceNo: referenceNoToSend,
       };
+
+      const salesOrderDeliveryId =
+        detailTrackingData?.salesOrderHeader?.salesOrderDeliveryId;
 
       if (salesOrderDeliveryId) {
         updateSalesOrder.updateSalesOrder_DeliveryCommand = {
@@ -3902,6 +3989,96 @@ const SalesOrderTracking = ({
                       />
                     )}
                   />
+
+                  {isFeatureProjectInSalesOrderApp && (
+                    <>
+                      <Controller
+                        name="paymentMode"
+                        control={control}
+                        rules={{ required: '*Required' as any }}
+                        render={({
+                          field: { onChange, value, onBlur, ref },
+                          fieldState: { error },
+                        }) => (
+                          <Autocomplete
+                            fullWidth
+                            readOnly={isApproved}
+                            disableClearable={isApproved}
+                            forcePopupIcon={!isApproved}
+                            options={
+                              (paymentModeOptionsData ??
+                                []) as IPaymentModeComboBox[]
+                            }
+                            value={value || null}
+                            onChange={(_e, selected: any) => {
+                              onChange(selected ?? null);
+                            }}
+                            onBlur={onBlur}
+                            isOptionEqualToValue={(opt: any, val: any) =>
+                              Number(opt?.paymentModeId) ===
+                              Number(val?.paymentModeId)
+                            }
+                            getOptionLabel={(opt: any) =>
+                              String(opt?.paymentModeName ?? '')
+                            }
+                            sx={roundedFieldSx}
+                            noOptionsText="No options"
+                            renderInput={(params) => (
+                              <TextField
+                                {...params}
+                                fullWidth
+                                size="small"
+                                label="Payment Mode"
+                                variant="outlined"
+                                error={!!error}
+                                helperText={
+                                  error ? (error.message as any) : null
+                                }
+                                InputLabelProps={{
+                                  ...params.InputLabelProps,
+                                  style: { fontSize: 14 },
+                                }}
+                                InputProps={{
+                                  ...params.InputProps,
+                                  style: { fontSize: 13 },
+                                  sx: {
+                                    borderRadius: '12px',
+                                    backgroundColor: '#fff',
+                                    height: '48px',
+                                  },
+                                }}
+                                inputRef={ref}
+                              />
+                            )}
+                          />
+                        )}
+                      />
+
+                      <Controller
+                        name="referenceNo"
+                        control={control}
+                        render={({ field }) => (
+                          <TextField
+                            {...field}
+                            label="Reference No"
+                            variant="outlined"
+                            size="small"
+                            sx={roundedFieldSx}
+                            InputLabelProps={{ style: { fontSize: 14 } }}
+                            InputProps={{
+                              readOnly: isApproved,
+                              style: { fontSize: 13 },
+                              sx: {
+                                borderRadius: '12px',
+                                backgroundColor: '#fff',
+                                height: '48px',
+                              },
+                            }}
+                          />
+                        )}
+                      />
+                    </>
+                  )}
                 </div>
               </div>
 

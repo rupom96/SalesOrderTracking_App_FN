@@ -1,4 +1,5 @@
 import { Dayjs } from 'dayjs';
+import { IPaymentModeComboBox } from './PaymentModeInterface';
 
 // ---- Option models (for Autocomplete) ----
 export interface IBuyerOption {
@@ -42,9 +43,13 @@ export interface IGetSalesOrderHeaderTrackingDto {
   salesOrderId: string;
   salesOrderNo: string;
   date: string;
+  salesOrderDeliveryId?: string | null;
   deliveryType?: string | null;
   deliveryAddress?: string | null;
   remarks?: string | null;
+  paymentModeId?: number | null;
+  paymentModeName?: string | null;
+  referenceNo?: string | null;
 
   // safe optional fallbacks in case backend sends these too
   buyerId?: number | null;
@@ -61,6 +66,13 @@ export interface IGetSalesOrderDetailInfoDto {
   productId: number;
   productName: string;
   price: number;
+
+  preferredPrice: number | null;
+  priceIncreasePercent: number | null;
+  priceDecreasePercent: number | null;
+  // derived on the frontend from preferredPrice == null, never sent by the API
+  noPriceSetup?: boolean;
+
   discount?: number | null;
   quantity: number;
   taxAmount: number;
@@ -154,4 +166,6 @@ export interface ISalesOrderTrackingFormModel {
   deliveryType: string;
   deliveryAddress: string;
   remarks: string;
+  paymentMode: IPaymentModeComboBox | null;
+  referenceNo: string;
 }

@@ -9,6 +9,7 @@ import {
   IProjectOption,
 } from '../../domain/interfaces/SalesOrderTrackingInterface';
 import { ISalesOrderTrackingProcessCommandsVM } from '../../domain/interfaces/SalesOrderInterface';
+import { IPaymentModeComboBox } from '../../domain/interfaces/PaymentModeInterface';
 
 const API_BASE_URL = window.API_BASE_URL;
 
@@ -142,6 +143,21 @@ export const salesOrderTrackingApi = createApi({
         url: `project/getProject`,
         method: 'GET',
         params: {
+          companyId,
+        },
+      }),
+    }),
+
+    getPaymentModeOptions: builder.query<
+      IPaymentModeComboBox[],
+      { companyId: number; locationId: number; biznessEventName: string }
+    >({
+      query: ({ companyId, locationId, biznessEventName }) => ({
+        url: `paymentMode/getPaymentModeWithBiznessEvent`,
+        method: 'GET',
+        params: {
+          biznessEventName,
+          locationId,
           companyId,
         },
       }),
@@ -293,6 +309,9 @@ export const {
 
   useGetProjectByCompanyIdQuery,
   useLazyGetProjectByCompanyIdQuery,
+
+  useGetPaymentModeOptionsQuery,
+  useLazyGetPaymentModeOptionsQuery,
 
   useGetBuyerCurrentFinancialInfoQuery,
   useLazyGetBuyerCurrentFinancialInfoQuery,

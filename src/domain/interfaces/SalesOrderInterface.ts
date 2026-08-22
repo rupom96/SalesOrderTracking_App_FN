@@ -40,6 +40,8 @@ export interface ICreateSalesOrderCommand {
   employeeId?: number | null;
   locationId: number | null;
   projectId?: number | null;
+  paymentModeId?: number | null;
+  referenceNo?: string | null;
   createSalesOrder_DeliveryCommand: ICreateSalesOrderDeliveryCommand | null;
 }
 
@@ -101,6 +103,7 @@ export interface IUpdateSalesOrderCommand {
   buyerId?: number | null;
   remarks?: string | null;
   paymentModeId?: number | null;
+  referenceNo?: string | null;
   invoiceDiscount?: number | null;
   date?: string | null;
   projectId?: number | null;

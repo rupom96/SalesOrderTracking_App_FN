@@ -508,7 +508,6 @@ const SalesOrderSummary = () => {
                 salesOrderId={selectedSalesOrder.salesOrderId}
                 salesOrderNo={selectedSalesOrder.salesOrderNo}
                 deliveryType={selectedSalesOrder.deliveryType}
-                salesOrderDeliveryId={selectedSalesOrder.salesOrderDeliveryId}
                 buyerIdProps={selectedSalesOrder.buyerId}
                 salesOrderApproved={selectedSalesOrder.salesOrderApproved}
               />
